@@ -5,7 +5,8 @@
     "moduleResolution": "Bundler",
     "allowSyntheticDefaultImports": true,
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["vite.config.ts", "api/**/*.ts", "src/engine.ts", "src/evidence.ts", "src/types.ts"]
 }
