@@ -1,5 +1,5 @@
-import { selectEvidence } from "./evidence";
-import type { ActionPackage, ConflictLevel, Intervention, Scenario } from "./types";
+import { selectEvidence } from "./evidence.js";
+import type { ActionPackage, ConflictLevel, Intervention, Scenario } from "./types.js";
 
 const redPatterns = [
   /decide (the )?(owner|ownership|title|boundary)/i,
