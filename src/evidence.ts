@@ -1,4 +1,4 @@
-import type { EvidenceRecord, Pathway, Scenario } from "./types";
+import type { EvidenceRecord, Pathway, Scenario } from "./types.js";
 
 export const evidenceRecords: EvidenceRecord[] = [
   {

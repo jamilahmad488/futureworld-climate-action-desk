@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import OpenAI from "openai";
 import { z } from "zod";
-import { buildDemoPackage, classifyConflict } from "../src/engine";
-import { selectEvidence } from "../src/evidence";
-import type { ActionPackage, Scenario } from "../src/types";
+import { buildDemoPackage, classifyConflict } from "../src/engine.js";
+import { selectEvidence } from "../src/evidence.js";
+import type { ActionPackage, Scenario } from "../src/types.js";
 
 const scenarioSchema = z.object({
   pathway: z.enum(["integrated", "finance", "governance", "restoration", "case-study"]),
