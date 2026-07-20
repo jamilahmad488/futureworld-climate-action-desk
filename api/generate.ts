@@ -1,7 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import OpenAI from "openai";
 import { z } from "zod";
-import { buildDemoPackage, classifyConflict } from "../src/engine.js";
+// Vercel executes this function as native ESM. Keep explicit .js extensions so
+// Node can resolve the compiled runtime modules in the serverless bundle.
+import { buildDemoPackage, buildReadinessPassport, classifyConflict } from "../src/engine.js";
 import { selectEvidence } from "../src/evidence.js";
 import type { ActionPackage, Scenario } from "../src/types.js";
 
@@ -159,6 +161,8 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
     if (invalidCitation) throw new Error("Model returned an evidence ID outside the selected pack.");
 
+    const conflictLevel = classifyConflict(scenario);
+
     const result: ActionPackage = {
       metadata: {
         generatedAt: new Date().toISOString(),
@@ -171,11 +175,12 @@ export default async function handler(request: VercelRequest, response: VercelRe
       },
       ...modelResult,
       conflictAndSafeguardScreen: {
-        level: classifyConflict(scenario),
-        finding: classifyConflict(scenario) === "AMBER"
+        level: conflictLevel,
+        finding: conflictLevel === "AMBER"
           ? "Unsettled rights are material. Restrict irreversible investment pending consultation, documentation and lawful review."
           : "No material dispute was declared; routine safeguards still apply."
       },
+      readinessPassport: buildReadinessPassport(scenario, evidence.length),
       boundaries,
       sources: evidence
     };
@@ -183,6 +188,15 @@ export default async function handler(request: VercelRequest, response: VercelRe
     return response.status(200).json(result);
   } catch (error) {
     console.error("Generation failed", error instanceof Error ? error.message : "Unknown error");
+    const apiStatus = error && typeof error === "object" && "status" in error
+      ? Number((error as { status?: unknown }).status)
+      : 0;
+    if (apiStatus === 429) {
+      return response.status(429).json({ error: "OpenAI API quota is not currently available. The transparent deterministic fallback remains usable." });
+    }
+    if (apiStatus === 401 || apiStatus === 403) {
+      return response.status(503).json({ error: "OpenAI API credentials were rejected. The transparent deterministic fallback remains usable." });
+    }
     return response.status(502).json({ error: "A validated action package could not be generated. Please retry." });
   }
 }
