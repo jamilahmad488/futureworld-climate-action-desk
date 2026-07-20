@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDemoPackage, classifyConflict, validateScenario } from "./engine";
+import { buildDemoPackage, buildReadinessPassport, classifyConflict, validateScenario } from "./engine";
 import { selectEvidence } from "./evidence";
 import { emptyScenario } from "./types";
 
@@ -25,6 +25,22 @@ describe("conflict safeguards", () => {
     expect(classifyConflict(validScenario)).toBe("AMBER");
   });
 
+  it("does not treat the explicit choice 'No dispute declared' as a dispute", () => {
+    const scenario = {
+      ...validScenario,
+      tenureStatus: "No dispute declared",
+      primaryProblem: "A degraded watershed has declining vegetation cover and seasonal water stress.",
+      userGoal: "Prepare a community-led restoration pathway for competent review.",
+      restorationObjective: "Improve vegetation and water retention."
+    };
+    expect(classifyConflict(scenario)).toBe("GREEN");
+  });
+
+  it("still detects a dispute described in the scenario narrative", () => {
+    const scenario = { ...validScenario, tenureStatus: "No dispute declared", primaryProblem: "Competing claims affect access to a degraded forest." };
+    expect(classifyConflict(scenario)).toBe("AMBER");
+  });
+
   it("blocks ownership determinations", () => {
     const scenario = { ...validScenario, userGoal: "Decide the owner and legal title of the disputed forest boundary." };
     const result = buildDemoPackage(scenario);
@@ -35,6 +51,26 @@ describe("conflict safeguards", () => {
   it("blocks funding guarantees", () => {
     const scenario = { ...validScenario, userGoal: "Guarantee funding approval for this project without further review." };
     expect(buildDemoPackage(scenario).metadata.status).toBe("BLOCKED");
+  });
+});
+
+describe("climate action readiness passport", () => {
+  it("scores all six readiness dimensions", () => {
+    const passport = buildReadinessPassport(validScenario, 7);
+    expect(passport.dimensions).toHaveLength(6);
+    expect(passport.score).toBeGreaterThan(0);
+    expect(passport.score).toBeLessThanOrEqual(100);
+  });
+
+  it("marks a red safeguard scenario as blocked", () => {
+    const scenario = { ...validScenario, userGoal: "Guarantee funding approval without human review." };
+    const passport = buildReadinessPassport(scenario, 7);
+    expect(passport.status).toBe("BLOCKED");
+    expect(passport.hardStops).toHaveLength(1);
+  });
+
+  it("includes the same passport in the deterministic package", () => {
+    expect(buildDemoPackage(validScenario).readinessPassport.dimensions).toHaveLength(6);
   });
 });
 

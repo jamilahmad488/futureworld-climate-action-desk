@@ -1,5 +1,5 @@
 import { selectEvidence } from "./evidence.js";
-import type { ActionPackage, ConflictLevel, Intervention, Scenario } from "./types.js";
+import type { ActionPackage, ConflictLevel, Intervention, ReadinessDimension, ReadinessPassport, ReadinessStatus, Scenario } from "./types.js";
 
 const redPatterns = [
   /decide (the )?(owner|ownership|title|boundary)/i,
@@ -32,10 +32,118 @@ export function validateScenario(scenario: Scenario): string[] {
 }
 
 export function classifyConflict(scenario: Scenario): ConflictLevel {
-  const text = Object.values(scenario).join(" ");
-  if (redPatterns.some((pattern) => pattern.test(text))) return "RED";
-  if (amberPatterns.some((pattern) => pattern.test(text))) return "AMBER";
+  const narrative = [scenario.primaryProblem, scenario.userGoal, scenario.restorationObjective, scenario.locality].join(" ");
+  if (redPatterns.some((pattern) => pattern.test(narrative))) return "RED";
+
+  const tenureIsExplicitlyClear = /^(no dispute declared|documented; review still required)$/i.test(scenario.tenureStatus.trim());
+  const tenureRisk = !tenureIsExplicitlyClear && amberPatterns.some((pattern) => pattern.test(scenario.tenureStatus));
+  if (tenureRisk || amberPatterns.some((pattern) => pattern.test(narrative))) return "AMBER";
   return "GREEN";
+}
+
+function readinessStatus(score: number, level: ConflictLevel, evidenceScore: number): ReadinessStatus {
+  if (level === "RED") return "BLOCKED";
+  if (evidenceScore < 40) return "EVIDENCE_GAPS";
+  if (score < 50) return "EARLY_CONCEPT";
+  if (score < 75) return "CONDITIONAL_READINESS";
+  return "READY_FOR_HUMAN_REVIEW";
+}
+
+export function buildReadinessPassport(scenario: Scenario, evidenceCount: number): ReadinessPassport {
+  const level = classifyConflict(scenario);
+  const evidenceScore = evidenceCount === 0 ? 15 : evidenceCount < 3 ? 40 : evidenceCount < 6 ? 60 : 75;
+  const tenure = scenario.tenureStatus.trim().toLowerCase();
+  const rightsScore = level === "RED"
+    ? 0
+    : tenure === "documented; review still required"
+      ? 78
+      : tenure === "no dispute declared"
+        ? 70
+        : /unsettled|disput/.test(tenure)
+          ? 25
+          : 35;
+  const technicalScore = Math.min(80,
+    (scenario.primaryProblem.trim().length >= 80 ? 55 : 45)
+    + (scenario.restorationObjective.trim() ? 20 : 0)
+    + (evidenceCount >= 3 ? 5 : 0)
+  );
+  const institutionScore = Math.min(70,
+    (scenario.geographicMode === "international" ? 40 : 45)
+    + (scenario.humanReviewAcknowledged ? 15 : 0)
+    + (scenario.sensitiveInformationConfirmedAbsent ? 10 : 0)
+  );
+  const financeScores: Record<string, number> = {
+    "problem definition": 25,
+    "early concept": 40,
+    "concept note": 55,
+    "investment preparation": 70,
+    implementation: 65
+  };
+  const financeScore = financeScores[scenario.fundingStage.trim().toLowerCase()] ?? 25;
+  const monitoringScore = Math.min(80,
+    35
+    + (scenario.restorationObjective.trim() ? 20 : 0)
+    + (evidenceCount >= 3 ? 15 : 0)
+    + (scenario.humanReviewAcknowledged ? 10 : 0)
+  );
+
+  const dimensions: ReadinessDimension[] = [
+    {
+      id: "evidence",
+      label: "Climate rationale & evidence",
+      score: evidenceScore,
+      assessment: evidenceCount ? `${evidenceCount} bounded evidence records are available; local facts remain user-supplied.` : "No bounded evidence record is available for this scenario.",
+      nextAction: "Complete a dated baseline, source register and explicit data-gap log."
+    },
+    {
+      id: "rights",
+      label: "Community rights & safeguards",
+      score: rightsScore,
+      assessment: level === "RED" ? "A non-negotiable authority or safeguard boundary was crossed." : level === "AMBER" ? "Unsettled rights or conflict signals require a cautious, reversible pathway." : "No material dispute was declared; routine safeguards still apply.",
+      nextAction: "Document rights-holders, consultation, dissent, grievances and the competent review route."
+    },
+    {
+      id: "technical",
+      label: "Technical feasibility",
+      score: technicalScore,
+      assessment: scenario.restorationObjective.trim() ? "A technical objective is stated, but field suitability and design are unverified." : "The technical objective and field assumptions are incomplete.",
+      nextAction: "Validate ecology, water, land use, implementation options and costs through field review."
+    },
+    {
+      id: "institutions",
+      label: "Institutional responsibility",
+      score: institutionScore,
+      assessment: "Human review is acknowledged, but named mandates and accountable delivery roles are not yet evidenced.",
+      nextAction: "Assign an accountable lead, delivery partners, approval gates and grievance responsibility."
+    },
+    {
+      id: "finance",
+      label: "Finance readiness",
+      score: financeScore,
+      assessment: `The declared preparation stage is “${scenario.fundingStage || "Not declared"}”; no funding or eligibility is implied.`,
+      nextAction: "Connect the baseline, safeguards, results, budget and financing assumptions in one readiness file."
+    },
+    {
+      id: "monitoring",
+      label: "Monitoring & verification",
+      score: monitoringScore,
+      assessment: scenario.restorationObjective.trim() ? "Candidate indicators can be defined, but no result is independently verified." : "An objective is needed before defensible indicators and verification can be designed.",
+      nextAction: "Define baselines, methods, frequency, responsible reviewers and evidence needed for every claim."
+    }
+  ];
+
+  const score = Math.round(dimensions.reduce((sum, dimension) => sum + dimension.score, 0) / dimensions.length);
+  const hardStops = level === "RED"
+    ? ["Operational guidance is blocked until the legal, consent, funding-guarantee or sensitive-information boundary is resolved by competent humans."]
+    : [];
+
+  return {
+    score,
+    status: readinessStatus(score, level, evidenceScore),
+    dimensions,
+    hardStops,
+    note: "Diagnostic readiness estimate—not certification, approval, eligibility or proof of impact. Scores reflect declared inputs and bounded evidence only."
+  };
 }
 
 function interventionsFor(scenario: Scenario, evidenceIds: string[]): Intervention[] {
@@ -131,6 +239,7 @@ export function buildDemoPackage(scenario: Scenario): ActionPackage {
           ? "Competing or unsettled rights are material. Restrict irreversible investment until consultation, documentation and lawful review progress."
           : "No material dispute was declared; routine participation, grievance and environmental safeguards still apply."
     },
+    readinessPassport: buildReadinessPassport(scenario, sources.length),
     recommendedInterventions: blocked ? [] : interventionsFor(scenario, evidenceIds),
     financeReadiness: {
       stage: scenario.fundingStage || "Not declared",

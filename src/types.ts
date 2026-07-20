@@ -2,6 +2,8 @@ export type Pathway = "integrated" | "finance" | "governance" | "restoration" | 
 export type GeographicMode = "international" | "country" | "community";
 export type ConflictLevel = "GREEN" | "AMBER" | "RED";
 export type OutputStatus = "DRAFT_FOR_HUMAN_REVIEW" | "LIMITED_EVIDENCE" | "BLOCKED";
+export type ReadinessStatus = "EARLY_CONCEPT" | "EVIDENCE_GAPS" | "CONDITIONAL_READINESS" | "READY_FOR_HUMAN_REVIEW" | "BLOCKED";
+export type ReadinessDimensionId = "evidence" | "rights" | "technical" | "institutions" | "finance" | "monitoring";
 
 export interface Scenario {
   pathway: Pathway;
@@ -41,6 +43,22 @@ export interface Intervention {
   safeguards: string[];
 }
 
+export interface ReadinessDimension {
+  id: ReadinessDimensionId;
+  label: string;
+  score: number;
+  assessment: string;
+  nextAction: string;
+}
+
+export interface ReadinessPassport {
+  score: number;
+  status: ReadinessStatus;
+  dimensions: ReadinessDimension[];
+  hardStops: string[];
+  note: string;
+}
+
 export interface ActionPackage {
   metadata: {
     generatedAt: string;
@@ -56,6 +74,7 @@ export interface ActionPackage {
     level: ConflictLevel;
     finding: string;
   };
+  readinessPassport: ReadinessPassport;
   recommendedInterventions: Intervention[];
   financeReadiness: {
     stage: string;
