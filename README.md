@@ -9,15 +9,18 @@ The **FutureWorld Climate Action Desk** is the OpenAI Build Week 2026 action lay
 The application now provides:
 
 - international, country and community operating modes;
+- a mobile-friendly three-step scenario intake;
 - climate-finance, forest-governance, watershed-restoration and case-study pathways;
 - deterministic evidence selection with visible source IDs and use limits;
 - conflict-sensitive green, amber and red safeguard routing;
 - hard stops for ownership determinations, funding guarantees, bypassed consent and precise disputed-location data;
 - a server-side GPT-5.6 Sol Responses API route with structured JSON output and `store: false`;
 - post-generation evidence-reference validation;
+- a deterministic six-dimension Climate Action Readiness Passport with hard stops;
+- a transparent standing-tree volume field estimate with an explicit method and authority boundary;
 - an explicitly labelled deterministic demonstration fallback when no API key is configured;
 - downloadable JSON, print-ready output and responsive mobile presentation; and
-- eight automated tests covering validation, safeguards and evidence integrity.
+- automated tests covering validation, safeguards, readiness, evidence integrity and field calculations.
 
 ## Run locally
 
